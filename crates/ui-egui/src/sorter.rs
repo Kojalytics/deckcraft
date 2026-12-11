@@ -70,11 +70,17 @@ struct Header<'a> {
     first: Option<u32>,
 }
 
+/// Slides and sections drag to move them, except on a touch screen, where a finger's swipe scrolls
+/// the sorter, as on a phone (their menus, a long press, move them there).
+fn drag_sense(ui: &Ui) -> Sense {
+    if ui.input(|i| i.has_touch_screen()) { Sense::click() } else { Sense::click_and_drag() }
+}
+
 fn section_header(app: &mut SlideApp, ui: &mut Ui, h: &Header<'_>) -> Rect {
     let t = Tokens::get(ui.ctx());
     let width = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
-    let resp = ui.interact(r, ui.id().with(("sorter-section", h.uid, h.index)), Sense::click_and_drag());
+    let resp = ui.interact(r, ui.id().with(("sorter-section", h.uid, h.index)), drag_sense(ui));
     resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, h.name));
     let open = h.first.is_none_or(|id| !app.sorter.collapsed.contains(&(h.uid, id)));
     let dragging = app.sorter.drag.is_some_and(|(from, _)| from == h.index);
@@ -197,7 +203,7 @@ fn place_slides(app: &mut SlideApp, ui: &mut Ui, g: &Grid<'_>, budget: &mut u32,
             ui.add_space(24.0);
             for c in 0..cols {
                 let Some(&i) = g.indices.get(row * cols + c) else { break };
-                let (cell, resp) = ui.allocate_exact_size(vec2(g.tw + 36.0, g.th + 36.0), Sense::click_and_drag());
+                let (cell, resp) = ui.allocate_exact_size(vec2(g.tw + 36.0, g.th + 36.0), drag_sense(ui));
                 let label = format!("Slide {}", i + 1);
                 resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
                 let img = crate::textures::device_pixel_rect(Rect::from_min_size(cell.min + vec2(18.0, 8.0), vec2(g.tw, g.th)), ppp);

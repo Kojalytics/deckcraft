@@ -95,7 +95,10 @@ fn list(app: &mut SlideApp, ui: &mut Ui) {
                 }
             });
         }
-        let (row, resp) = ui.allocate_exact_size(vec2(width, th + 16.0), Sense::click_and_drag());
+        // On a touch screen a finger's swipe scrolls the list, as on a phone: a slide moves through
+        // its menu (a long press) instead of by dragging.
+        let sense = if ui.input(|i| i.has_touch_screen()) { Sense::click() } else { Sense::click_and_drag() };
+        let (row, resp) = ui.allocate_exact_size(vec2(width, th + 16.0), sense);
         let img = crate::textures::device_pixel_rect(Rect::from_min_size(pos2(row.min.x + 30.0, row.min.y + 6.0), vec2(tw, th)), ppp);
         rects.push((i, row));
         let p = ui.painter();
@@ -229,6 +232,18 @@ pub fn slide_menu(app: &mut SlideApp, ui: &mut Ui, i: usize) {
     if ui.button("Delete Slide").clicked() {
         let _ = app.run("slide.delete", json!({}));
         ui.close();
+    }
+    // A touch screen's list does not drag slides (see `list`).
+    let count = app.session.active().map_or(0, |d| d.doc.slides.len());
+    if ui.input(|inp| inp.has_touch_screen()) {
+        if i > 0 && ui.button("Move Slide Up").clicked() {
+            let _ = app.run("slide.move", json!({"from": i, "to": i - 1}));
+            ui.close();
+        }
+        if i + 1 < count && ui.button("Move Slide Down").clicked() {
+            let _ = app.run("slide.move", json!({"from": i, "to": i + 1}));
+            ui.close();
+        }
     }
     ui.separator();
     if ui.button("Add Section").clicked() {
