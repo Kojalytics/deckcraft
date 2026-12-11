@@ -175,9 +175,19 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     let h = 28.0 + if app.ui.ribbon_collapsed { 4.0 } else { RIBBON_H + 20.0 };
     egui::Panel::top("ribbon").exact_size(h).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
         let rect = ui.max_rect();
+        // Tabs past the window's edge (a phone) are reached by swiping or scrolling the tab row.
+        // Its drag sits behind the tabs, so a tap still picks one.
+        let strip = Rect::from_min_size(rect.min, vec2(rect.width(), 28.0));
+        let off_id = ui.id().with("tab_offset");
+        let mut off = ui.ctx().data(|d| d.get_temp::<f32>(off_id)).unwrap_or(0.0);
+        let strip_resp = ui.interact(strip, ui.id().with("tab_strip"), Sense::drag());
+        off -= strip_resp.drag_delta().x;
+        if strip_resp.hovered() {
+            off -= ui.input(|i| i.smooth_scroll_delta.x + i.smooth_scroll_delta.y);
+        }
         // Tabs. File comes first and opens the File tab's full-window view (Backstage), as in
         // PowerPoint.
-        let mut x = rect.min.x + 12.0;
+        let mut x = rect.min.x + 12.0 - off.max(0.0);
         let y = rect.min.y + 2.0;
         {
             let w = ui.fonts_mut(|f| f.layout_no_wrap("File".to_string(), theme::font(13.0), t.text).size().x) + 18.0;
@@ -223,6 +233,8 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
             }
             x += w + 2.0;
         }
+        let max_off = (x + off.max(0.0) - rect.max.x + 12.0).max(0.0);
+        ui.ctx().data_mut(|d| d.insert_temp(off_id, off.clamp(0.0, max_off)));
         if app.ui.ribbon_collapsed {
             return;
         }
@@ -236,7 +248,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
         cui.spacing_mut().item_spacing.x = 1.0;
         let ui = &mut cui;
         let tab = app.ui.tab.clone();
-        match tab.as_str() {
+        let body = |app: &mut SlideApp, ui: &mut Ui| match tab.as_str() {
             "Home" => home(app, ui),
             "Insert" => insert(app, ui),
             "Draw" => draw(app, ui),
@@ -258,6 +270,15 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
             "Handout Master" => handout_master(app, ui),
             "Notes Master" => notes_master(app, ui),
             _ => {}
+        };
+        // A window narrower than the ribbon (a phone): its groups scroll sideways under a swipe.
+        if ui.ctx().content_rect().width() < 700.0 {
+            egui::ScrollArea::horizontal()
+                .id_salt(("ribbon_body", tab.as_str()))
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                .show(ui, |ui| body(app, ui));
+        } else {
+            body(app, ui);
         }
     });
 }
