@@ -46,6 +46,15 @@ pub fn start() {
                     } else if let Err(e) = app.run("file.new", serde_json::json!({})) {
                         log::error!("new presentation: {e}");
                     }
+                    if crate::phone::is_phone() {
+                        // A phone: the interface zoomed out a little, the notes pane closed and a
+                        // narrow thumbnail strip, so the slide gets the width. The status bar's
+                        // Notes button and a drag on the strip's edge bring them back. Never saved:
+                        // the web app keeps no preferences.
+                        app.ui.ui_scale = crate::phone::zoom();
+                        app.ui.notes = false;
+                        app.ui.thumbs_width = 100.0;
+                    }
                     if q.contains("show") {
                         app.start_show(0, false);
                     }
@@ -56,7 +65,7 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>DeckKoja failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                Err(e) => el.set_inner_html(&format!("<p>Koja Present failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
             }
         }
     });

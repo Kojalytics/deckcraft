@@ -15,10 +15,12 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     if app.session.active().is_some_and(|d| d.selection.target.is_page_master()) {
         return;
     }
+    // A phone-narrow window (the web app on a phone) may keep a narrower strip.
+    let min_width = if ui.ctx().content_rect().width() < 700.0 { 90.0 } else { 150.0 };
     let panel = egui::Panel::left("thumbs")
         .resizable(true)
         .default_size(app.ui.thumbs_width)
-        .size_range(150.0..=420.0)
+        .size_range(min_width..=420.0)
         .frame(egui::Frame::NONE.fill(t.chrome))
         .show(ui, |ui| {
             app.ui.thumbs_width = ui.available_width();

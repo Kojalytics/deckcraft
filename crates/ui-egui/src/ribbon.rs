@@ -76,8 +76,13 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
         let dirty = app.session.active().is_some_and(|d| d.is_dirty());
         crate::qat::show(app, &mut child);
         let title =
-            app.session.active().map(|d| format!("{}{}", d.title(), if dirty { " — Edited" } else { "" })).unwrap_or_else(|| "DeckKoja".into());
-        ui.painter().text(rect.center(), Align2::CENTER_CENTER, title, theme::font(13.0), t.text);
+            app.session.active().map(|d| format!("{}{}", d.title(), if dirty { " — Edited" } else { "" })).unwrap_or_else(|| "Koja Present".into());
+        // A phone-narrow bar (the web app on a phone) draws the title further down, only where it
+        // fits between the buttons.
+        let narrow = rect.width() < 700.0;
+        if !narrow {
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, &title, theme::font(13.0), t.text);
+        }
         // Right side.
         let mut right = ui.new_child(
             egui::UiBuilder::new()
@@ -111,6 +116,13 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
         .clicked()
         {
             let _ = app.run("view.dark", json!({}));
+        }
+        if narrow {
+            let galley = ui.painter().layout_no_wrap(title, theme::font(13.0), t.text);
+            let at = Rect::from_center_size(rect.center(), galley.size());
+            if at.left() > child.min_rect().right() + 6.0 && at.right() < right.min_rect().left() - 6.0 {
+                ui.painter().galley(at.min, galley, t.text);
+            }
         }
     });
 }
