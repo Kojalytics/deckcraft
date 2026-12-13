@@ -1005,6 +1005,7 @@ dependencies = [
  "egui",
  "image",
  "log",
+ "objc2-foundation 0.3.2",
  "rfd",
  "serde_json",
  "sha2 0.11.1",

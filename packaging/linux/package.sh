@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and package DeckKoja for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
+# Build and package Koja Present for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
 #
 #   $DIST/deckcraft-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
 #   $DIST/deckcraft-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
@@ -37,10 +37,10 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export DECKCRAFT_MAINTAINER="${DECKCRAFT_MAINTAINER:-DeckKoja maintainers <deckcraft@storyteller.ai>}"
+export DECKCRAFT_MAINTAINER="${DECKCRAFT_MAINTAINER:-Koja Present maintainers <deckcraft@storyteller.ai>}"
 BASENAME="deckcraft-$VERSION-linux-$ARCH"
 
-echo "==> DeckKoja $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> Koja Present $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
   if [ -n "${CROSS_TARGET:-}" ]; then

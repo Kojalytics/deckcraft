@@ -7,9 +7,9 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>DeckKoja</string>
+  <string>Koja Present</string>
   <key>CFBundleName</key>
-  <string>DeckKoja</string>
+  <string>Koja Present</string>
   <key>CFBundleExecutable</key>
   <string>DeckKoja</string>
   <key>CFBundleIdentifier</key>
@@ -43,23 +43,23 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Copyright © the DeckKoja authors. MIT OR Apache-2.0.</string>
+  <string>Copyright © the Koja Present authors. MIT OR Apache-2.0.</string>
 
-  <!-- DeckKoja's own format: a zip of a JSON manifest plus media. -->
+  <!-- Koja Present's own format: a zip of a JSON manifest plus media. -->
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
       <string>com.kojalytics.deckcraft.presentation</string>
       <key>UTTypeDescription</key>
-      <string>DeckKoja Presentation</string>
+      <string>Koja Present Presentation</string>
       <key>UTTypeConformsTo</key>
       <array>
         <string>public.data</string>
         <string>public.presentation</string>
       </array>
       <key>UTTypeIconFile</key>
-      <string>DeckKoja</string>
+      <string>Koja Present</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
