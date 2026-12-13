@@ -14,10 +14,10 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/deckcraft.ico")
-        .set("ProductName", "DeckKoja")
-        .set("FileDescription", "DeckKoja presentations")
+        .set("ProductName", "Koja Present")
+        .set("FileDescription", "Koja Present presentations")
         .set("CompanyName", "Kojalytics")
-        .set("LegalCopyright", "Copyright (c) the DeckKoja authors. MIT OR Apache-2.0.")
+        .set("LegalCopyright", "Copyright (c) the Koja Present authors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "deckcraft.exe")
         .set("InternalName", "deckcraft");
     if let Err(e) = res.compile() {

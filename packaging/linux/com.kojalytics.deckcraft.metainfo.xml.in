@@ -5,14 +5,14 @@
   <id>com.kojalytics.deckcraft</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>DeckKoja</name>
+  <name>Koja Present</name>
   <summary>Create and present slide decks</summary>
-  <developer id="ai.storyteller">
+  <developer id="com.kojalytics">
     <name>Learning Machines LLC</name>
   </developer>
   <description>
     <p>
-      DeckKoja builds presentations and slide shows: themes, layouts, shapes, pictures,
+      Koja Present builds presentations and slide shows: themes, layouts, shapes, pictures,
       tables, charts, transitions and animations. It opens and saves PowerPoint (.pptx) files
       and presents them full screen with a presenter view.
     </p>
