@@ -21,7 +21,7 @@ fn font_set(e: Option<&El>) -> FontSet {
 }
 
 pub fn read_theme(imp: &mut Imp, part: &Part, root: &El) -> Theme {
-    let mut t = Theme { name: root.attr("name").unwrap_or("Theme").to_string(), ..Default::default() };
+    let mut t = Theme { name: root.attr("name").map_or("Theme", |n| match n { "DeckKoja" => "Koja Present", n => n }).to_string(), ..Default::default() };
     let Some(te) = root.child("themeElements") else { return t };
     if let Some(cs) = te.child("clrScheme") {
         let mut scheme = ColorScheme { name: cs.attr("name").unwrap_or("").to_string(), colors: t.colors.colors };
