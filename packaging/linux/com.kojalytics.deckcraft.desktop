@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=DeckKoja
+Name=Koja Present
 GenericName=Presentation
 Comment=Create and present slide decks
 Exec=deckcraft %F
