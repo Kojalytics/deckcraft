@@ -565,9 +565,7 @@ fn text_shape(preset: &str, x: Xfrm, lines: &[&DiagramNode], title: bool) -> Sha
     if body.paragraphs.is_empty() {
         body.paragraphs.push(Paragraph::new(""));
     }
-    if !title {
-        body.body.anchor = Some(deckcraft_model::text::Anchor::Top);
-    }
+    body.body.anchor = Some(if title { deckcraft_model::text::Anchor::Middle } else { deckcraft_model::text::Anchor::Top });
     Shape { name: "SmartArt shape".into(), xfrm: Some(x), geom: Geom::preset(preset), text: Some(body), ..Default::default() }
 }
 
