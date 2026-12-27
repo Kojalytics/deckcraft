@@ -258,10 +258,14 @@ pub fn text_frame(st: &DocState, t: &TextSel) -> Option<(deckcraft_text::TextLay
         let placed = cell_on_slide(st, t.shape, r, c)?;
         return Some((placed.layout, placed.to_slide));
     }
-    let body = sh.text.as_ref()?;
+    // Text with no paragraph yet is measured as an empty one: the line typing begins on.
+    let mut body = sh.text.clone().unwrap_or_default();
+    if body.paragraphs.is_empty() {
+        body.paragraphs.push(Paragraph::default());
+    }
     let x = xfrm_of(&st.doc, &st.selection, sh);
     let tr = deckcraft_render::shape_geometry(sh, x.w, x.h).text_rect;
-    let l = lay(sh, body, tr);
+    let l = lay(sh, &body, tr);
     let m = deckcraft_render::text_transform(x.affine(), tr, l.rotation);
     Some((l, m))
 }
