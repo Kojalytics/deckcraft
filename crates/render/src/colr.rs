@@ -1,13 +1,16 @@
 //! Colour glyphs (OpenType `COLR` v0 and v1, colours from `CPAL`), as colour emoji fonts draw
 //! them: layers of glyph outlines filled with solid colours or gradients.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
 use deckcraft_color::Rgba;
 use deckcraft_fonts::FontFace;
 use kurbo::{Affine, BezPath, Point, Rect};
 use skrifa::color::{Brush, ColorPainter, ColorStop, CompositeMode, Extend, Transform};
 use skrifa::raw::types::BoundingBox;
 use skrifa::{GlyphId, MetadataProvider};
-use vello_cpu::{RenderContext, peniko};
+use vello_cpu::{Pixmap, RenderContext, peniko};
 
 /// Nesting depth of clips and layers past which a glyph opens no more (hostile fonts).
 const MAX_DEPTH: usize = 64;
@@ -18,7 +21,7 @@ const MAX_DEPTH: usize = 64;
 pub fn paint(ctx: &mut RenderContext, face: &FontFace, gid: u32, at: Affine, scale: f64, fg: Rgba, alpha: f64) -> bool {
     let Some(font) = face.skrifa() else { return false };
     let glyphs = font.color_glyphs();
-    let Some(glyph) = glyphs.get(GlyphId::new(gid)) else { return false };
+    let Some(glyph) = glyphs.get(GlyphId::new(gid)) else { return paint_picture(ctx, face, gid, at, scale, alpha) };
     let palette: Vec<Rgba> = font
         .color_palettes()
         .get(0)
@@ -37,6 +40,51 @@ pub fn paint(ctx: &mut RenderContext, face: &FontFace, gid: u32, at: Affine, sca
     }
     p.ctx.pop_layer();
     ok
+}
+
+/// Most glyph pictures kept for the next frame.
+const MAX_PICTURES: usize = 256;
+
+type Picture = Option<(Arc<Pixmap>, Rect)>;
+
+/// Paint `gid` from the picture the system draws of it ([`deckcraft_fonts::system`]).
+fn paint_picture(ctx: &mut RenderContext, face: &FontFace, gid: u32, at: Affine, scale: f64, alpha: f64) -> bool {
+    static PICTURES: Mutex<Option<HashMap<(u32, u32, u32), Picture>>> = Mutex::new(None);
+    // One picture serves every size up to the next power of two, so a zoom draws few.
+    let px = crate::scale_of(at) * scale * face.upem;
+    let ppem = if px.is_finite() { (px.max(16.0) as u32).next_power_of_two().min(512) } else { 64 };
+    let key = (face.id(), gid, ppem);
+    let known = PICTURES.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(&key).cloned();
+    let picture = known.unwrap_or_else(|| {
+        let drawn = deckcraft_fonts::system::system_glyph(face, gid, ppem as f32).and_then(|p| Some((pixmap(&p)?, p.rect)));
+        let mut all = PICTURES.lock().unwrap_or_else(|e| e.into_inner());
+        let all = all.get_or_insert_with(HashMap::new);
+        if all.len() >= MAX_PICTURES {
+            all.clear();
+        }
+        all.insert(key, drawn.clone());
+        drawn
+    });
+    let Some((pm, rect)) = picture else { return false };
+    let (w, h) = (pm.width() as f64, pm.height() as f64);
+    ctx.set_transform(at * Affine::scale(scale));
+    ctx.set_paint(vello_cpu::Image {
+        image: vello_cpu::ImageSource::Pixmap(pm),
+        sampler: peniko::ImageSampler::default().with_quality(peniko::ImageQuality::Medium).with_alpha(alpha.clamp(0.0, 1.0) as f32),
+    });
+    ctx.set_paint_transform(Affine::translate((rect.x0, rect.y0)) * Affine::scale_non_uniform(rect.width() / w, rect.height() / h));
+    ctx.fill_rect(&rect);
+    ctx.reset_paint_transform();
+    true
+}
+
+fn pixmap(p: &deckcraft_fonts::system::GlyphPicture) -> Option<Arc<Pixmap>> {
+    let (w, h) = (u16::try_from(p.width).ok()?, u16::try_from(p.height).ok()?);
+    if w == 0 || h == 0 || p.bgra.len() != w as usize * h as usize * 4 || !(p.rect.is_finite() && p.rect.area() > 0.0) {
+        return None;
+    }
+    let data = p.bgra.as_chunks::<4>().0.iter().map(|c| vello_cpu::color::PremulRgba8 { r: c[2], g: c[1], b: c[0], a: c[3] }).collect();
+    Some(Arc::new(Pixmap::from_parts(data, w, h)))
 }
 
 struct Painter<'a> {

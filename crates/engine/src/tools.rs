@@ -271,6 +271,8 @@ pub struct ToolState {
     pub guide_hover: Option<usize>,
     /// Pressure from the pointer event being handled, if the device reported one.
     pressure: Option<f32>,
+    /// What [`Session::grab`] presses, in place of a hit test.
+    grab: Option<Hit>,
 }
 
 impl ToolState {
@@ -429,6 +431,26 @@ impl Session {
         None
     }
 
+    /// The topmost shape under `p`, whatever is selected: no handles, frames or table borders. For
+    /// fingers, whose first tap picks a shape.
+    pub fn shape_under(&self, p: Point, tol: f64) -> Option<Hit> {
+        let st = self.active()?;
+        st.shapes().iter().rev().filter(|sh| !sh.hidden).find_map(|sh| match hit_shape(st, sh, p, tol)? {
+            Hit::TableColumn { id, .. } | Hit::TableRow { id, .. } => Some(Hit::Shape { id, text: false }),
+            h => Some(h),
+        })
+    }
+
+    /// Press exactly `hit` at `p`, for hosts that pick the handle themselves: a finger covers
+    /// several at once. Drag and release it with [`Session::pointer`].
+    pub fn grab(&mut self, hit: Hit, p: Point, tol: f64) -> Result<Value> {
+        self.end_composition();
+        self.tool.grab = Some(hit);
+        let r = self.down(p, Mods::default(), if tol > 0.0 { tol } else { 4.0 });
+        self.tool.grab = None;
+        r
+    }
+
     /// Feed a pointer event to the active tool. Returns what happened (for agents).
     pub fn pointer(&mut self, ev: PointerEvent) -> Result<Value> {
         let tol = if ev.tol > 0.0 { ev.tol } else { 4.0 };
@@ -544,12 +566,15 @@ impl Session {
             }
             ToolKind::Select => {}
         }
+        let grab = self.tool.grab.take();
         // Clicking inside the text being edited moves the caret / starts a text selection.
-        if let Some((shape, pos)) = self.place_caret(p, tol, mods.shift)? {
+        if grab.is_none()
+            && let Some((shape, pos)) = self.place_caret(p, tol, mods.shift)?
+        {
             self.tool.drag = Some(Drag::TextSelect { shape });
             return Ok(json!({"caret": [pos.0, pos.1]}));
         }
-        let hit = self.hit_test(p, tol);
+        let hit = grab.or_else(|| self.hit_test(p, tol));
         // Edit Points: drag a vertex, Ctrl-click one to delete it or the outline to add one;
         // a click anywhere else leaves Edit Points.
         if let Some(eid) = self.doc().ok().and_then(|st| self.tool.editing_points(st)) {

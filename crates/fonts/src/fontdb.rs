@@ -503,6 +503,9 @@ pub fn system_font_dirs() -> Vec<std::path::PathBuf> {
                 }
             }
         }
+    } else if cfg!(target_os = "ios") {
+        // Apps may read these, and there is no user font folder.
+        dirs.push("/System/Library/Fonts".into());
     } else if cfg!(windows) {
         let root = std::env::var_os("WINDIR").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Windows".into());
         dirs.push(root.join("Fonts"));
@@ -867,20 +870,34 @@ impl FontDb {
         self.add_fonts(vec![bytes])
     }
 
+    /// Add the faces of a font file that stays in memory as it is: a mapped one, whose pages the
+    /// system loads when they are read and drops again (iOS' emoji font is 130 MB). Returns how
+    /// many were added.
+    pub fn add_static_font(&self, bytes: &'static [u8]) -> usize {
+        self.add_font_bytes(vec![FontBytes::Static(bytes)])
+    }
+
     /// Add font files together: lookups see all of their faces or none, never part of a family.
     /// Returns the number of faces added.
     fn add_fonts(&self, files: Vec<Vec<u8>>) -> usize {
+        self.add_font_bytes(files.into_iter().map(|b| FontBytes::Owned(Arc::new(b))).collect())
+    }
+
+    fn add_font_bytes(&self, files: Vec<FontBytes>) -> usize {
         let present = |faces: &[Arc<FontFace>], family: &str, style: &str| {
             faces.iter().any(|f| f.family.eq_ignore_ascii_case(family) && f.style.eq_ignore_ascii_case(style))
         };
         let mut new = Vec::new();
         for bytes in files {
-            let data = Arc::new(bytes);
-            for (i, family, style, coords) in enumerate_faces(&data) {
+            let data: &[u8] = match &bytes {
+                FontBytes::Static(b) => b,
+                FontBytes::Owned(b) => b,
+            };
+            for (i, family, style, coords) in enumerate_faces(data) {
                 if present(&self.read_faces(), &family, &style) {
                     continue;
                 }
-                if let Some(f) = make_face(FontBytes::Owned(data.clone()), i, family, style, coords) {
+                if let Some(f) = make_face(bytes.clone(), i, family, style, coords) {
                     new.push(Arc::new(f));
                 }
             }

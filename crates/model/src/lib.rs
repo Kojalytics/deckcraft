@@ -140,6 +140,9 @@ impl PhType {
     }
     /// The prompt shown in an empty placeholder in Normal view.
     pub fn prompt(self) -> &'static str {
+        if let Some(own) = PROMPTS.get().and_then(|words| words(self)) {
+            return own;
+        }
         match self {
             PhType::Title | PhType::CtrTitle => "Click to add title",
             PhType::SubTitle => "Click to add subtitle",
@@ -160,6 +163,14 @@ impl PhType {
     pub fn is_footer_kind(self) -> bool {
         matches!(self, PhType::Date | PhType::Footer | PhType::SlideNum | PhType::Header)
     }
+}
+
+static PROMPTS: std::sync::OnceLock<fn(PhType) -> Option<&'static str>> = std::sync::OnceLock::new();
+
+/// Words of the host's own for [`PhType::prompt`]: another language, or "tap" for "click". The
+/// first call counts.
+pub fn set_prompts(words: fn(PhType) -> Option<&'static str>) {
+    let _ = PROMPTS.set(words);
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
