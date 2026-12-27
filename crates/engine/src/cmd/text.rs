@@ -1322,6 +1322,31 @@ pub(crate) fn link_text(s: &mut Session, link: Hyperlink, display: &str) -> Resu
     Ok(json!({"caret": [pos.0, pos.1]}))
 }
 
+/// Takes the links the selection or the caret touches off their text, each one as a whole.
+pub(crate) fn unlink_text(s: &mut Session) -> Result<Value> {
+    edit_text(s, |body, t| {
+        let (a, b) = t.ordered();
+        for (i, p) in body.paragraphs.iter_mut().enumerate().take(b.0 + 1).skip(a.0) {
+            let (from, to) = (if i == a.0 { a.1 } else { 0 }, if i == b.0 { b.1 } else { usize::MAX });
+            let mut at = 0;
+            let mut touched = vec![];
+            for r in &p.runs {
+                let end = at + r.text.chars().count();
+                if at <= to && end >= from {
+                    touched.extend(r.props.link.clone());
+                }
+                at = end;
+            }
+            for r in &mut p.runs {
+                if r.props.link.as_ref().is_some_and(|l| touched.contains(l)) {
+                    r.props.link = None;
+                }
+            }
+        }
+    })?;
+    Ok(Value::Null)
+}
+
 /// Apply paragraph changes to the paragraphs touched by the selection (or all paragraphs of the
 /// selected shapes).
 pub(crate) fn format_para(s: &mut Session, f: &(dyn Fn(&mut deckcraft_model::text::Paragraph) + Send + Sync)) -> Result<Value> {

@@ -99,7 +99,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Link",
             ["Insert", "Links"],
             Some("Cmd+K"),
-            "{url? | slide?: index, tooltip?, text?: shown when nothing is selected, highlightClick?, ids?}",
+            "{url? | slide?: index, tooltip?, text?: shown when nothing is selected, highlightClick?, remove?: bool (takes the link off), ids?}",
             has_text_or_shapes,
             hyperlink
         ),
@@ -1573,6 +1573,15 @@ fn symbol(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn hyperlink(s: &mut Session, p: &Value) -> Result<Value> {
     use deckcraft_model::text::{Action, Hyperlink};
+    if bool_or(p, "remove", false) {
+        if s.doc()?.selection.text.is_some() {
+            return super::text::unlink_text(s);
+        }
+        return edit_shapes(s, p, "insert.hyperlink", |sh| {
+            sh.click = None;
+            Ok(())
+        });
+    }
     // `display`: what a caret with nothing to link inserts, the address or the slide's title.
     let (action, display) = if let Some(u) = str_param(p, "url") {
         (Action::Url { url: u.to_string() }, u.strip_prefix("mailto:").unwrap_or(u).to_string())

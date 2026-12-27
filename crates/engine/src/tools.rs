@@ -754,7 +754,7 @@ impl Session {
                 // Smart guides on the moved group's bounds.
                 let bounds = origs.iter().map(|(_, x)| x.bounds()).reduce(|a, b| a.union(b)).unwrap_or_default();
                 let moved_b = bounds + d;
-                let (snap, guides) = self.snap_rect(moved_b, &ids_now, tol * 1.5, !mods.cmd);
+                let (snap, guides) = self.snap_rect(moved_b, ([true; 3], [true; 3]), &ids_now, tol * 1.5, !mods.cmd);
                 d += snap;
                 self.tool.guides = guides;
                 let origs2: Vec<(ShapeId, Xfrm)> =
@@ -783,8 +783,9 @@ impl Session {
                     Some(Drag::Move { ids: ids_now, start, origs: origs2, moved: true, duplicate: false, enter_text: enter_text.filter(|_| false) });
             }
             Drag::Resize { id, handle, orig, start } => {
-                let nx = resize_box(&orig, handle, p - start, mods.shift || self.is_picture(id), mods.alt);
-                let nx = self.snap_resize(nx, &orig, handle, id, tol);
+                let keep = mods.shift || self.is_picture(id);
+                let nx = resize_box(&orig, handle, p - start, keep, mods.alt);
+                let nx = self.snap_resize(nx, handle, keep, id, tol);
                 self.set_xfrm(id, nx)?;
             }
             Drag::LineEnd { id, end, orig } => {
@@ -1463,7 +1464,7 @@ impl Session {
 
     /// Smart guides: snap `r` edges/centres to the slide and other shapes. Returns the offset to
     /// apply and the guides to draw.
-    fn snap_rect(&self, r: Rect, exclude: &[ShapeId], tol: f64, enabled: bool) -> (Vec2, Vec<Guide>) {
+    fn snap_rect(&self, r: Rect, edges: ([bool; 3], [bool; 3]), exclude: &[ShapeId], tol: f64, enabled: bool) -> (Vec2, Vec<Guide>) {
         let Some(st) = self.active() else { return (Vec2::ZERO, vec![]) };
         if !enabled || !self.prefs.smart_guides {
             return (Vec2::ZERO, vec![]);
@@ -1501,7 +1502,8 @@ impl Session {
             }
         }
         let mut best_x: Option<(f64, f64, Rect)> = None;
-        for edge in [r.x0, r.center().x, r.x1] {
+        let used = |at: [f64; 3], on: [bool; 3]| at.into_iter().zip(on).filter(|e| e.1).map(|e| e.0);
+        for edge in used([r.x0, r.center().x, r.x1], edges.0) {
             for (x, b) in &xs {
                 let d = x - edge;
                 if d.abs() <= tol && best_x.is_none_or(|(bd, _, _)| d.abs() < bd.abs()) {
@@ -1510,7 +1512,7 @@ impl Session {
             }
         }
         let mut best_y: Option<(f64, f64, Rect)> = None;
-        for edge in [r.y0, r.center().y, r.y1] {
+        for edge in used([r.y0, r.center().y, r.y1], edges.1) {
             for (y, b) in &ys {
                 let d = y - edge;
                 if d.abs() <= tol && best_y.is_none_or(|(bd, _, _)| d.abs() < bd.abs()) {
@@ -1537,19 +1539,31 @@ impl Session {
         (off, guides)
     }
 
-    fn snap_resize(&mut self, x: Xfrm, _orig: &Xfrm, handle: u8, id: ShapeId, tol: f64) -> Xfrm {
+    fn snap_resize(&mut self, x: Xfrm, handle: u8, keep_aspect: bool, id: ShapeId, tol: f64) -> Xfrm {
         if x.rot != 0.0 {
             self.tool.guides.clear();
             return x;
         }
         let r = x.rect();
-        let (off, guides) = self.snap_rect(r, &[id], tol * 1.5, true);
-        let mut nx = x;
-        // Only the dragged edges move.
+        // Only the dragged edges move, and only they line up with something.
         let moves_left = matches!(handle, 0 | 6 | 7);
         let moves_right = matches!(handle, 2..=4);
         let moves_top = matches!(handle, 0..=2);
         let moves_bottom = matches!(handle, 4..=6);
+        let edges = ([moves_left, false, moves_right], [moves_top, false, moves_bottom]);
+        let (mut off, mut guides) = self.snap_rect(r, edges, &[id], tol * 1.5, true);
+        if keep_aspect && !matches!(handle, 1 | 3 | 5 | 7) && x.w > 1e-9 && x.h > 1e-9 {
+            // One side lines up, the other follows in proportion.
+            let (sx, sy) = (if moves_left { -1.0 } else { 1.0 }, if moves_top { -1.0 } else { 1.0 });
+            let across = off.x != 0.0;
+            guides.retain(|g| g.vertical == across);
+            if across {
+                off.y = off.x * sx * x.h / x.w * sy;
+            } else {
+                off.x = off.y * sy * x.w / x.h * sx;
+            }
+        }
+        let mut nx = x;
         if moves_left {
             nx.x += off.x;
             nx.w -= off.x;
